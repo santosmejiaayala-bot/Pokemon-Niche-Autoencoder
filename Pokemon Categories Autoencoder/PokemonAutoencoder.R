@@ -41,11 +41,7 @@ dummy_encoder <-
     data = features
   )
 
-x <- predict(
-  dummy_encoder,
-  newdata = features
-)
-
+# Encode the categorical and numeric features once.
 x_raw <- predict(
   dummy_encoder,
   newdata = features
@@ -97,6 +93,15 @@ cat(
 if (any(!is.finite(x))) {
   stop("x still contains NA, NaN, or infinite values.")
 }
+
+# Use a seeded random validation sample rather than the last rows in file order.
+set.seed(42)
+validation_indices <- sample(
+  seq_len(nrow(x)),
+  size = floor(0.20 * nrow(x))
+)
+x_train <- x[-validation_indices, , drop = FALSE]
+x_validation <- x[validation_indices, , drop = FALSE]
 
 input_dim <- ncol(x)
 
@@ -163,14 +168,16 @@ callback <-
 history <-
   autoencoder %>% fit(
     
-    x,
-    x,
+    x_train,
+    x_train,
+    
+    validation_data = list(x_validation, x_validation),
     
     epochs = 200,
     
     batch_size = 32,
     
-    validation_split = 0.20,
+    shuffle = TRUE,
     
     callbacks = callback,
     
