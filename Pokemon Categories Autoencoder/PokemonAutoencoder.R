@@ -83,7 +83,24 @@ if (any(zero_variance)) {
 
 x_raw <- x_raw[, !zero_variance, drop = FALSE]
 
-x <- scale(x_raw)
+# Hold out validation rows before fitting preprocessing parameters.
+set.seed(42)
+validation_indices <- sample(
+  seq_len(nrow(x_raw)),
+  size = floor(0.20 * nrow(x_raw))
+)
+
+x_train_raw <- x_raw[-validation_indices, , drop = FALSE]
+scale_center <- colMeans(x_train_raw)
+scale_scale <- apply(x_train_raw, 2, sd)
+
+if (any(!is.finite(scale_scale)) || any(scale_scale == 0)) {
+  stop("A feature has an invalid or zero training-set standard deviation.")
+}
+
+# Apply training-set scaling parameters to the full matrix.
+x <- scale(x_raw, center = scale_center, scale = scale_scale)
+
 cat(
   "Invalid input values:",
   sum(!is.finite(x)),
@@ -94,12 +111,6 @@ if (any(!is.finite(x))) {
   stop("x still contains NA, NaN, or infinite values.")
 }
 
-# Use a seeded random validation sample rather than the last rows in file order.
-set.seed(42)
-validation_indices <- sample(
-  seq_len(nrow(x)),
-  size = floor(0.20 * nrow(x))
-)
 x_train <- x[-validation_indices, , drop = FALSE]
 x_validation <- x[validation_indices, , drop = FALSE]
 
